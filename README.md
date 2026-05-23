@@ -2,6 +2,8 @@
 
 # snippets
 
+<img width="1672" height="941" alt="snippets" src="https://github.com/user-attachments/assets/82ad1a3a-4f30-4820-80aa-8cf9b5f828c2" />
+
 A D1-backed snippet notebook built with Next.js, Bun, and OpenNext for Cloudflare Workers.
 
 </div>
