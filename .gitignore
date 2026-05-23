@@ -1,7 +1,14 @@
 # build output
 dist/
+.next/
+.open-next/
+.vercel/
+.wrangler/
 # generated types
 .astro/
+cloudflare-env.d.ts
+worker-configuration.d.ts
+tsconfig.tsbuildinfo
 
 # dependencies
 node_modules/
@@ -15,7 +22,11 @@ pnpm-debug.log*
 
 # environment variables
 .env
-.env.production
+.env*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 # macOS-specific files
 .DS_Store

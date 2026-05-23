@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "snippets",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-05-16",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "routes": [
+    {
+      "pattern": "snippets.anuragroy.dev",
+      "custom_domain": true,
+    },
+  ],
+  "vars": {
+    "APP_ORIGIN": "https://snippets.anuragroy.dev",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "snippets",
+      "database_id": "877e9b2e-e9a3-422c-b8ab-5faa2d723dc6",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+    },
+  },
+}

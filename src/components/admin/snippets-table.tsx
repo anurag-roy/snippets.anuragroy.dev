@@ -1,0 +1,207 @@
+'use client';
+
+import {
+  type Column,
+  type ColumnDef,
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  type SortingState,
+  useReactTable,
+} from '@tanstack/react-table';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+
+import { deleteSnippetAction } from '@/app/admin/actions';
+import { SubmitButton } from '@/components/forms/submit-button';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+
+export type AdminSnippetTableRow = {
+  title: string;
+  slug: string;
+  updatedAt: number;
+  updatedAtLabel: string;
+  tags: {
+    name: string;
+    slug: string;
+  }[];
+};
+
+function SortableHeader({ children, column }: { children: string; column: Column<AdminSnippetTableRow, unknown> }) {
+  const sorted = column.getIsSorted();
+  const SortIcon = sorted === 'asc' ? ArrowUpIcon : sorted === 'desc' ? ArrowDownIcon : ArrowUpDownIcon;
+
+  return (
+    <Button
+      className={cn('-ml-2', sorted && 'text-primary hover:text-primary')}
+      size='sm'
+      type='button'
+      variant='ghost'
+      onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+    >
+      {children}
+      <SortIcon aria-hidden='true' data-icon='inline-end' />
+    </Button>
+  );
+}
+
+const columns: ColumnDef<AdminSnippetTableRow>[] = [
+  {
+    accessorKey: 'title',
+    header: ({ column }) => <SortableHeader column={column}>Snippet</SortableHeader>,
+    cell: ({ row }) => (
+      <div className='flex min-w-56 flex-col gap-1'>
+        <Link className='font-medium underline-offset-4 hover:underline' href={`/admin/${row.original.slug}/edit`}>
+          {row.original.title}
+        </Link>
+        <span className='font-mono text-xs text-muted-foreground'>/{row.original.slug}</span>
+      </div>
+    ),
+  },
+  {
+    id: 'tags',
+    accessorFn: (row) => row.tags.map((tag) => tag.name).join(', '),
+    header: 'Tags',
+    cell: ({ row }) => (
+      <div className='flex min-w-44 flex-wrap gap-1.5'>
+        {row.original.tags.length > 0 ? (
+          row.original.tags.map((tag) => (
+            <Badge key={tag.slug} variant='secondary'>
+              {tag.name}
+            </Badge>
+          ))
+        ) : (
+          <span className='text-muted-foreground'>No tags</span>
+        )}
+      </div>
+    ),
+    enableSorting: false,
+  },
+  {
+    accessorKey: 'updatedAt',
+    header: ({ column }) => <SortableHeader column={column}>Updated</SortableHeader>,
+    cell: ({ row }) => <span className='whitespace-nowrap text-muted-foreground'>{row.original.updatedAtLabel}</span>,
+  },
+  {
+    id: 'actions',
+    cell: ({ row }) => {
+      const action = deleteSnippetAction.bind(null, row.original.slug);
+
+      return (
+        <div className='flex justify-end'>
+          <AlertDialog>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button aria-label='Open row actions' size='icon-sm' variant='ghost' />}>
+                <MoreHorizontalIcon aria-hidden='true' />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-36'>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem render={<Link href={`/admin/${row.original.slug}/edit`} />} nativeButton={false}>
+                    <PencilIcon aria-hidden='true' />
+                    Edit
+                  </DropdownMenuItem>
+                  <AlertDialogTrigger render={<DropdownMenuItem variant='destructive' />} nativeButton={false}>
+                    <Trash2Icon aria-hidden='true' />
+                    Delete
+                  </AlertDialogTrigger>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete this snippet?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This permanently removes {row.original.title}, its tag joins, and search index entry.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <form action={action}>
+                <AlertDialogFooter>
+                  <AlertDialogCancel type='button'>Cancel</AlertDialogCancel>
+                  <SubmitButton pendingLabel='Deleting' variant='destructive'>
+                    Delete
+                  </SubmitButton>
+                </AlertDialogFooter>
+              </form>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      );
+    },
+    enableSorting: false,
+  },
+];
+
+export function SnippetsTable({ data }: { data: AdminSnippetTableRow[] }) {
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'updatedAt', desc: true }]);
+  // TanStack Table is the requested table engine; React Compiler skips this hook safely.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    columns,
+    data,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    onSortingChange: setSorting,
+    state: { sorting },
+  });
+
+  return (
+    <Table>
+      <TableHeader>
+        {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id}>
+            {headerGroup.headers.map((header) => (
+              <TableHead
+                aria-sort={
+                  header.column.getIsSorted() === 'asc'
+                    ? 'ascending'
+                    : header.column.getIsSorted() === 'desc'
+                      ? 'descending'
+                      : undefined
+                }
+                className={cn(header.id === 'title' && 'pl-6', header.id === 'actions' && 'w-12')}
+                key={header.id}
+              >
+                {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+              </TableHead>
+            ))}
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.map((row) => (
+          <TableRow key={row.id}>
+            {row.getVisibleCells().map((cell) => (
+              <TableCell
+                className={cn(cell.column.id === 'title' && 'pl-6', cell.column.id === 'tags' && 'whitespace-normal')}
+                key={cell.id}
+              >
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
