@@ -13,11 +13,11 @@ export function SiteHeader() {
 
   return (
     <header className='sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl supports-backdrop-filter:bg-background/75'>
-      <div className='mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-4'>
+      <div className='mx-auto flex max-w-360 items-center justify-between gap-3 px-4 py-4'>
         <Link
           to='/'
           aria-label='Snippets home'
-          className='flex shrink-0 items-center gap-2.5 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:transform-none'
+          className='flex shrink-0 items-center gap-2.5 transition-transform duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:transform-none'
         >
           <img src='/logo.svg' alt='Snippets' width={27} height={32} className='h-8 w-auto' />
           <span className='font-sans text-xl font-bold tracking-tight text-foreground'>Snippets</span>

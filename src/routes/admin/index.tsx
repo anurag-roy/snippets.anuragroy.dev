@@ -18,7 +18,7 @@ function AdminPage() {
   return (
     <>
       <SiteHeader />
-      <main className='mx-auto flex max-w-[90rem] flex-col gap-6 px-4 py-8'>
+      <main className='mx-auto flex max-w-360 flex-col gap-6 px-4 py-8'>
         <header className='content-reveal flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
           <h1 className='text-3xl font-semibold tracking-tight'>Saved Snippets ({count})</h1>
           <Button render={<Link to='/admin/new' />} nativeButton={false}>

@@ -52,7 +52,7 @@ function HomePage() {
   return (
     <>
       <SiteHeader />
-      <main className='mx-auto flex max-w-[90rem] flex-col gap-6 px-4 py-8'>
+      <main className='mx-auto flex max-w-360 flex-col gap-6 px-4 py-8'>
         {query || activeTagDetails.length > 0 ? (
           <section className='content-reveal flex flex-wrap items-center gap-2'>
             {query ? (

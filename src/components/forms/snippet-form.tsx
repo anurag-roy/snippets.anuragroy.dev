@@ -68,7 +68,9 @@ export function SnippetForm({
 
         await router.navigate({
           to: '/admin/$slug/edit',
-          params: { slug: 'slug' in result ? result.slug : (value?.slug ?? '') },
+          params: {
+            slug: 'slug' in result ? result.slug : (value?.slug ?? ''),
+          },
         });
         return;
       }
@@ -123,7 +125,7 @@ export function SnippetForm({
           <FieldLabel htmlFor='body'>Markdown</FieldLabel>
           <Textarea
             aria-invalid={Boolean(state.fieldErrors?.body)}
-            className='min-h-[28rem] font-mono text-sm'
+            className='min-h-112 font-mono text-sm'
             defaultValue={value?.body}
             id='body'
             name='body'
