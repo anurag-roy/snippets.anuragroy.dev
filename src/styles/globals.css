@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'InterVariable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'InterVariable', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -92,6 +92,9 @@ body {
   --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
   --sidebar-border: oklch(0.925 0.005 214.3);
   --sidebar-ring: oklch(0.723 0.014 214.4);
+  font-feature-settings:
+    'liga' 1,
+    'calt' 1;
 }
 
 .dark {
@@ -181,7 +184,13 @@ body {
   }
 
   [data-snippet-card] [data-snippet-card-title] {
-    transition: color 150ms ease;
+    transition:
+      color 150ms ease,
+      text-decoration-color 150ms ease;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
   }
 
   [data-snippet-card]:hover {
@@ -190,6 +199,12 @@ body {
 
   [data-snippet-card]:hover [data-snippet-card-title] {
     color: var(--primary);
+  }
+
+  [data-snippet-card] [data-snippet-card-title]:hover,
+  [data-snippet-card] [data-snippet-card-title]:focus-visible {
+    color: var(--primary);
+    text-decoration-color: currentColor;
   }
 
   [data-snippet-card]:hover [data-snippet-card-cta],

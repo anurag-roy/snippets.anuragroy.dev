@@ -1,33 +1,27 @@
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 
-import { updateSnippetAction } from '@/app/admin/actions';
 import { DeleteSnippetButton } from '@/components/forms/delete-snippet-button';
 import { SnippetForm } from '@/components/forms/snippet-form';
 import { SiteHeader } from '@/components/site-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { requireAdmin } from '@/server/auth';
-import { getSnippetBySlug } from '@/server/snippets';
+import { getEditSnippetPageDataFn } from '@/server/queries';
 
-export const dynamic = 'force-dynamic';
+export const Route = createFileRoute('/admin/$slug/edit')({
+  loader: async ({ params }) => {
+    const snippet = await getEditSnippetPageDataFn({ data: { slug: params.slug } });
 
-type EditSnippetPageProps = {
-  params: Promise<{
-    slug: string;
-  }>;
-};
+    if (!snippet) {
+      throw notFound();
+    }
 
-export default async function EditSnippetPage({ params }: EditSnippetPageProps) {
-  const { slug } = await params;
-  await requireAdmin(`/admin/${slug}/edit`);
-  const snippet = await getSnippetBySlug(slug);
+    return { snippet };
+  },
+  component: EditSnippetPage,
+});
 
-  if (!snippet) {
-    notFound();
-  }
-
-  const action = updateSnippetAction.bind(null, snippet.slug);
+function EditSnippetPage() {
+  const { snippet } = Route.useLoaderData();
 
   return (
     <>
@@ -39,7 +33,7 @@ export default async function EditSnippetPage({ params }: EditSnippetPageProps) 
             <p className='text-muted-foreground'>/{snippet.slug}</p>
           </div>
           <div className='flex gap-2'>
-            <Button variant='outline' render={<Link href='/admin' />} nativeButton={false}>
+            <Button variant='outline' render={<Link to='/admin' />} nativeButton={false}>
               Back
             </Button>
             <DeleteSnippetButton slug={snippet.slug} />
@@ -51,7 +45,7 @@ export default async function EditSnippetPage({ params }: EditSnippetPageProps) 
           </CardHeader>
           <CardContent>
             <SnippetForm
-              action={action}
+              mode='edit'
               submitLabel='Save changes'
               value={{
                 title: snippet.title,

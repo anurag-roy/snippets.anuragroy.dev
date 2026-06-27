@@ -9,11 +9,10 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table';
+import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import Link from 'next/link';
 import { useState } from 'react';
 
-import { deleteSnippetAction } from '@/app/admin/actions';
 import { SubmitButton } from '@/components/forms/submit-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,6 +35,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { deleteSnippetFn } from '@/server/functions';
 
 export type AdminSnippetTableRow = {
   title: string;
@@ -66,13 +66,70 @@ function SortableHeader({ children, column }: { children: string; column: Column
   );
 }
 
+function DeleteSnippetRowAction({ slug, title }: { slug: string; title: string }) {
+  const router = useRouter();
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleDelete() {
+    setIsPending(true);
+
+    try {
+      const result = await deleteSnippetFn({ data: { slug } });
+      await router.invalidate();
+      await router.navigate({ to: result.redirectTo });
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <AlertDialog>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button aria-label='Open row actions' size='icon-sm' variant='ghost' />}>
+          <MoreHorizontalIcon aria-hidden='true' />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='w-36'>
+          <DropdownMenuGroup>
+            <DropdownMenuItem render={<Link params={{ slug }} to='/admin/$slug/edit' />} nativeButton={false}>
+              <PencilIcon aria-hidden='true' />
+              Edit
+            </DropdownMenuItem>
+            <AlertDialogTrigger render={<DropdownMenuItem variant='destructive' />} nativeButton={false}>
+              <Trash2Icon aria-hidden='true' />
+              Delete
+            </AlertDialogTrigger>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete this snippet?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This permanently removes {title}, its tag joins, and search index entry.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel type='button'>Cancel</AlertDialogCancel>
+          <SubmitButton onClick={handleDelete} pending={isPending} pendingLabel='Deleting' variant='destructive'>
+            Delete
+          </SubmitButton>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 const columns: ColumnDef<AdminSnippetTableRow>[] = [
   {
     accessorKey: 'title',
     header: ({ column }) => <SortableHeader column={column}>Snippet</SortableHeader>,
     cell: ({ row }) => (
       <div className='flex min-w-56 flex-col gap-1'>
-        <Link className='font-medium underline-offset-4 hover:underline' href={`/admin/${row.original.slug}/edit`}>
+        <Link
+          className='font-medium underline-offset-4 hover:underline'
+          params={{ slug: row.original.slug }}
+          to='/admin/$slug/edit'
+        >
           {row.original.title}
         </Link>
         <span className='font-mono text-xs text-muted-foreground'>/{row.original.slug}</span>
@@ -105,49 +162,11 @@ const columns: ColumnDef<AdminSnippetTableRow>[] = [
   },
   {
     id: 'actions',
-    cell: ({ row }) => {
-      const action = deleteSnippetAction.bind(null, row.original.slug);
-
-      return (
-        <div className='flex justify-end'>
-          <AlertDialog>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button aria-label='Open row actions' size='icon-sm' variant='ghost' />}>
-                <MoreHorizontalIcon aria-hidden='true' />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-36'>
-                <DropdownMenuGroup>
-                  <DropdownMenuItem render={<Link href={`/admin/${row.original.slug}/edit`} />} nativeButton={false}>
-                    <PencilIcon aria-hidden='true' />
-                    Edit
-                  </DropdownMenuItem>
-                  <AlertDialogTrigger render={<DropdownMenuItem variant='destructive' />} nativeButton={false}>
-                    <Trash2Icon aria-hidden='true' />
-                    Delete
-                  </AlertDialogTrigger>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete this snippet?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This permanently removes {row.original.title}, its tag joins, and search index entry.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <form action={action}>
-                <AlertDialogFooter>
-                  <AlertDialogCancel type='button'>Cancel</AlertDialogCancel>
-                  <SubmitButton pendingLabel='Deleting' variant='destructive'>
-                    Delete
-                  </SubmitButton>
-                </AlertDialogFooter>
-              </form>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      );
-    },
+    cell: ({ row }) => (
+      <div className='flex justify-end'>
+        <DeleteSnippetRowAction slug={row.original.slug} title={row.original.title} />
+      </div>
+    ),
     enableSorting: false,
   },
 ];

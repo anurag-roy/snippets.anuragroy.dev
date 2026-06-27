@@ -8,7 +8,7 @@
   "jsxSingleQuote": true,
   "printWidth": 120,
   "sortTailwindcss": {
-    "stylesheet": "src/app/globals.css",
+    "stylesheet": "src/styles/globals.css",
     "functions": ["cn", "cva"]
   },
   "sortPackageJson": false,

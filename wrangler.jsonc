@@ -1,16 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "snippets",
-  "main": ".open-next/worker.js",
+  "main": "@tanstack/react-start/server-entry",
   "compatibility_date": "2026-05-16",
-  "compatibility_flags": [
-    "nodejs_compat",
-    "global_fetch_strictly_public"
-  ],
-  "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS",
-  },
+  "keep_names": false,
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "routes": [
     {
       "pattern": "snippets.anuragroy.dev",

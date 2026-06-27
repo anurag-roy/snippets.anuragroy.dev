@@ -1,7 +1,4 @@
-import 'server-only';
-
 import { and, desc, eq, ne } from 'drizzle-orm';
-import { cache } from 'react';
 
 import { getD1, getDb } from '@/server/db';
 import type { NormalizedTag } from '@/lib/snippet-normalize';
@@ -95,7 +92,7 @@ async function getTagsForSnippetIds(ids: string[]) {
     return new Map<string, NormalizedTag[]>();
   }
 
-  const d1 = await getD1();
+  const d1 = getD1();
   const placeholders = ids.map(() => '?').join(', ');
   const result = await d1
     .prepare(
@@ -140,7 +137,7 @@ export async function listSnippets(
     limit?: number;
   } = {}
 ) {
-  const d1 = await getD1();
+  const d1 = getD1();
   const match = toFtsQuery(filters.query);
   const tagFilters = normalizeTagFilters(filters.tags ?? filters.tag);
   const joinParams: QueryParam[] = [];
@@ -200,7 +197,7 @@ export async function listTags(
     limit?: number;
   } = {}
 ) {
-  const d1 = await getD1();
+  const d1 = getD1();
   const params: QueryParam[] = [];
   const where: string[] = [];
   const query = options.query?.trim().toLowerCase();
@@ -242,7 +239,7 @@ export async function getTagsBySlugs(slugs: string[]) {
     return [];
   }
 
-  const d1 = await getD1();
+  const d1 = getD1();
   const placeholders = tagFilters.map(() => '?').join(', ');
   const result = await d1
     .prepare(
@@ -275,8 +272,8 @@ export async function getTagsBySlugs(slugs: string[]) {
   );
 }
 
-export const getSnippetBySlug = cache(async (slug: string) => {
-  const db = await getDb();
+export async function getSnippetBySlug(slug: string) {
+  const db = getDb();
   const row = await db.select().from(snippet).where(eq(snippet.slug, slug)).get();
 
   if (!row) {
@@ -289,10 +286,10 @@ export const getSnippetBySlug = cache(async (slug: string) => {
     ...row,
     tags: tagsBySnippet.get(row.id) ?? [],
   };
-});
+}
 
 export async function listAdminSnippets() {
-  const db = await getDb();
+  const db = getDb();
   const rows = await db.select().from(snippet).orderBy(desc(snippet.createdAt), snippet.title);
   const tagsBySnippet = await getTagsForSnippetIds(rows.map((row) => row.id));
 
@@ -303,7 +300,7 @@ export async function listAdminSnippets() {
 }
 
 async function assertSlugAvailable(slug: string, exceptId?: string) {
-  const db = await getDb();
+  const db = getDb();
   const existing = await db
     .select({ id: snippet.id })
     .from(snippet)
@@ -316,7 +313,7 @@ async function assertSlugAvailable(slug: string, exceptId?: string) {
 }
 
 async function replaceSnippetTags(snippetId: string, tags: NormalizedTag[]) {
-  const db = await getDb();
+  const db = getDb();
   const now = new Date();
 
   await db.delete(snippetTag).where(eq(snippetTag.snippetId, snippetId));
@@ -341,7 +338,7 @@ async function replaceSnippetTags(snippetId: string, tags: NormalizedTag[]) {
 }
 
 export async function createSnippet(input: { title: string; slug: string; body: string; tags: NormalizedTag[] }) {
-  const db = await getDb();
+  const db = getDb();
   const now = new Date();
   const id = crypto.randomUUID();
 
@@ -368,7 +365,7 @@ export async function updateSnippet(
     tags: NormalizedTag[];
   }
 ) {
-  const db = await getDb();
+  const db = getDb();
   const existing = await db.select().from(snippet).where(eq(snippet.slug, currentSlug)).get();
 
   if (!existing) {
@@ -391,8 +388,8 @@ export async function updateSnippet(
 }
 
 export async function deleteSnippet(slug: string) {
-  const db = await getDb();
-  const d1 = await getD1();
+  const db = getDb();
+  const d1 = getD1();
   const existing = await db.select({ id: snippet.id }).from(snippet).where(eq(snippet.slug, slug)).get();
 
   if (!existing) {

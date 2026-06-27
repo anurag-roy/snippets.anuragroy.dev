@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { XIcon } from 'lucide-react';
 
 import { CopyCodeButtons } from '@/components/markdown/copy-code-buttons';
@@ -7,51 +7,47 @@ import { SnippetCard } from '@/components/snippet-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { renderMarkdown } from '@/server/markdown';
-import { getTagsBySlugs, listSnippets, normalizeTagFilters } from '@/server/snippets';
+import { getHomePageDataFn } from '@/server/queries';
 
-export const dynamic = 'force-dynamic';
-
-type HomePageProps = {
-  searchParams: Promise<{
-    q?: string | string[];
-    tag?: string | string[];
-  }>;
+type HomeSearch = {
+  q?: string;
+  tag?: string | string[];
 };
 
-function firstParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value.at(0) : value;
-}
-
 function filterHref(filters: { q?: string; tags?: string[] }) {
-  const params = new URLSearchParams();
+  const search: HomeSearch = {};
 
   if (filters.q) {
-    params.set('q', filters.q);
+    search.q = filters.q;
   }
 
-  for (const tag of filters.tags ?? []) {
-    params.append('tag', tag);
+  if (filters.tags && filters.tags.length > 0) {
+    search.tag = filters.tags.length === 1 ? filters.tags[0] : filters.tags;
   }
 
-  const query = params.toString();
-  return query ? `/?${query}` : '/';
+  return { to: '/' as const, search };
 }
 
-export default async function HomePage({ searchParams }: HomePageProps) {
-  const params = await searchParams;
-  const query = firstParam(params.q)?.trim() || undefined;
-  const activeTags = normalizeTagFilters(params.tag);
-  const [snippets, activeTagDetails] = await Promise.all([
-    listSnippets({ query, tags: activeTags }),
-    getTagsBySlugs(activeTags),
-  ]);
-  const renderedSnippets = await Promise.all(
-    snippets.map(async (snippet) => ({
-      snippet,
-      html: await renderMarkdown(snippet.body),
-    }))
-  );
+export const Route = createFileRoute('/')({
+  validateSearch: (search: Record<string, unknown>): HomeSearch => {
+    const q = typeof search.q === 'string' ? search.q : undefined;
+    let tag: string | string[] | undefined;
+
+    if (Array.isArray(search.tag)) {
+      tag = search.tag.filter((value): value is string => typeof value === 'string');
+    } else if (typeof search.tag === 'string') {
+      tag = search.tag;
+    }
+
+    return { q, tag };
+  },
+  loaderDeps: ({ search }) => search,
+  loader: async ({ deps }) => getHomePageDataFn({ data: deps }),
+  component: HomePage,
+});
+
+function HomePage() {
+  const { renderedSnippets, activeTagDetails, query, activeTags } = Route.useLoaderData();
 
   return (
     <>
@@ -62,7 +58,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             {query ? (
               <Badge
                 variant='default'
-                render={<Link aria-label={`Remove search query ${query}`} href={filterHref({ tags: activeTags })} />}
+                render={<Link aria-label={`Remove search query ${query}`} {...filterHref({ tags: activeTags })} />}
               >
                 Search: {query}
                 <XIcon aria-hidden='true' />
@@ -75,7 +71,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 render={
                   <Link
                     aria-label={`Remove ${tag.name} filter`}
-                    href={filterHref({
+                    {...filterHref({
                       q: query,
                       tags: activeTags.filter((slug) => slug !== tag.slug),
                     })}
@@ -87,7 +83,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 <XIcon aria-hidden='true' />
               </Badge>
             ))}
-            <Button size='sm' type='button' variant='outline' render={<Link href='/' />} nativeButton={false}>
+            <Button size='sm' type='button' variant='outline' render={<Link to='/' />} nativeButton={false}>
               <XIcon aria-hidden='true' data-icon='inline-start' />
               Clear
             </Button>

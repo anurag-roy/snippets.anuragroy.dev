@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Link } from '@tanstack/react-router';
 import { ArrowRightIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
@@ -10,9 +10,9 @@ export function SnippetCard({ snippet, html }: { snippet: SnippetSummary; html: 
     <Card className='mb-4 break-inside-avoid rounded-3xl' data-snippet-card size='sm'>
       <CardHeader>
         <CardTitle>
-          <span className='text-lg font-semibold' data-snippet-card-title>
+          <Link to='/$slug' params={{ slug: snippet.slug }} className='text-lg font-semibold' data-snippet-card-title>
             {snippet.title}
-          </span>
+          </Link>
         </CardTitle>
         {snippet.tags.length > 0 ? (
           <div className='flex flex-wrap gap-2 pt-2'>
@@ -20,7 +20,14 @@ export function SnippetCard({ snippet, html }: { snippet: SnippetSummary; html: 
               <Badge
                 key={tag.slug}
                 variant='secondary'
-                render={<Link href={`/?tag=${encodeURIComponent(tag.slug)}`} />}
+                render={
+                  <Link
+                    to='/'
+                    search={{
+                      tag: tag.slug,
+                    }}
+                  />
+                }
               >
                 {tag.name}
               </Badge>
@@ -37,7 +44,8 @@ export function SnippetCard({ snippet, html }: { snippet: SnippetSummary; html: 
             data-snippet-card-cta
           >
             <Link
-              href={`/${snippet.slug}`}
+              to='/$slug'
+              params={{ slug: snippet.slug }}
               className='pointer-events-auto inline-flex items-center gap-1 rounded-full border border-border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground backdrop-blur transition-[background-color,border-color,color] duration-150 ease-[var(--ease-out)] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none motion-reduce:transition-none'
             >
               View Snippet

@@ -1,50 +1,46 @@
-import type { Metadata } from 'next';
+import { createFileRoute, getRouteApi, Link, notFound } from '@tanstack/react-router';
 import { PencilIcon } from 'lucide-react';
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
 
 import { CopyCodeButtons } from '@/components/markdown/copy-code-buttons';
 import { SiteHeader } from '@/components/site-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { getCurrentSession } from '@/server/auth';
-import { renderMarkdown } from '@/server/markdown';
-import { getSnippetBySlug } from '@/server/snippets';
+import { getSnippetPageDataFn } from '@/server/queries';
 
-export const dynamic = 'force-dynamic';
+export const Route = createFileRoute('/$slug')({
+  loader: async ({ params }) => {
+    const data = await getSnippetPageDataFn({ data: { slug: params.slug } });
 
-type SnippetPageProps = {
-  params: Promise<{
-    slug: string;
-  }>;
-};
+    if (!data) {
+      throw notFound();
+    }
 
-export async function generateMetadata({ params }: SnippetPageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const snippet = await getSnippetBySlug(slug);
+    return data;
+  },
+  head: ({ loaderData }) => {
+    if (!loaderData) {
+      return {
+        meta: [{ title: 'Snippet not found' }],
+      };
+    }
 
-  if (!snippet) {
     return {
-      title: 'Snippet not found',
+      meta: [
+        { title: `${loaderData.snippet.title} - snippets.anuragroy.dev` },
+        {
+          name: 'description',
+          content: loaderData.snippet.body.slice(0, 160),
+        },
+      ],
     };
-  }
+  },
+  component: SnippetPage,
+});
 
-  return {
-    title: snippet.title,
-    description: snippet.body.slice(0, 160),
-  };
-}
-
-export default async function SnippetPage({ params }: SnippetPageProps) {
-  const { slug } = await params;
-  const [snippet, currentSession] = await Promise.all([getSnippetBySlug(slug), getCurrentSession().catch(() => null)]);
-
-  if (!snippet) {
-    notFound();
-  }
-
-  const html = await renderMarkdown(snippet.body);
+function SnippetPage() {
+  const { snippet, html } = Route.useLoaderData();
+  const { session } = getRouteApi('__root__').useRouteContext();
 
   return (
     <>
@@ -60,7 +56,14 @@ export default async function SnippetPage({ params }: SnippetPageProps) {
                     <Badge
                       key={tag.slug}
                       variant='secondary'
-                      render={<Link href={`/?tag=${encodeURIComponent(tag.slug)}`} />}
+                      render={
+                        <Link
+                          to='/'
+                          search={{
+                            tag: tag.slug,
+                          }}
+                        />
+                      }
                     >
                       {tag.name}
                     </Badge>
@@ -68,11 +71,11 @@ export default async function SnippetPage({ params }: SnippetPageProps) {
                 </div>
               ) : null}
             </div>
-            {currentSession ? (
+            {session ? (
               <Button
                 size='sm'
                 variant='outline'
-                render={<Link href={`/admin/${snippet.slug}/edit`} />}
+                render={<Link params={{ slug: snippet.slug }} to='/admin/$slug/edit' />}
                 nativeButton={false}
               >
                 <PencilIcon aria-hidden='true' data-icon='inline-start' />

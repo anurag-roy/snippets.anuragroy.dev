@@ -1,8 +1,5 @@
 # build output
 dist/
-.next/
-.open-next/
-.vercel/
 .wrangler/
 # generated types
 .astro/

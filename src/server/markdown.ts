@@ -1,5 +1,3 @@
-import 'server-only';
-
 import rehypeShikiFromHighlighter from '@shikijs/rehype/core';
 import bash from '@shikijs/langs/bash';
 import css from '@shikijs/langs/css';

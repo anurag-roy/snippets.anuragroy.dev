@@ -1,8 +1,9 @@
 'use client';
 
+import { useRouter } from '@tanstack/react-router';
 import { Trash2Icon } from 'lucide-react';
+import { useState } from 'react';
 
-import { deleteSnippetAction } from '@/app/admin/actions';
 import { SubmitButton } from '@/components/forms/submit-button';
 import {
   AlertDialog,
@@ -15,9 +16,23 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { deleteSnippetFn } from '@/server/functions';
 
 export function DeleteSnippetButton({ slug }: { slug: string }) {
-  const action = deleteSnippetAction.bind(null, slug);
+  const router = useRouter();
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleDelete() {
+    setIsPending(true);
+
+    try {
+      const result = await deleteSnippetFn({ data: { slug } });
+      await router.invalidate();
+      await router.navigate({ to: result.redirectTo });
+    } finally {
+      setIsPending(false);
+    }
+  }
 
   return (
     <AlertDialog>
@@ -32,14 +47,12 @@ export function DeleteSnippetButton({ slug }: { slug: string }) {
             This permanently removes the snippet, tag joins, and search index entry.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <form action={action}>
-          <AlertDialogFooter>
-            <AlertDialogCancel type='button'>Cancel</AlertDialogCancel>
-            <SubmitButton pendingLabel='Deleting' variant='destructive'>
-              Delete
-            </SubmitButton>
-          </AlertDialogFooter>
-        </form>
+        <AlertDialogFooter>
+          <AlertDialogCancel type='button'>Cancel</AlertDialogCancel>
+          <SubmitButton onClick={handleDelete} pending={isPending} pendingLabel='Deleting' variant='destructive'>
+            Delete
+          </SubmitButton>
+        </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );

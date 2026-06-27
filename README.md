@@ -4,15 +4,15 @@
 
 <img width="1672" height="941" alt="snippets" src="https://github.com/user-attachments/assets/82ad1a3a-4f30-4820-80aa-8cf9b5f828c2" />
 
-A D1-backed snippet notebook built with Next.js, Bun, and OpenNext for Cloudflare Workers.
+A D1-backed snippet notebook built with TanStack Start, Bun, and Cloudflare Workers.
 
 </div>
 
 ## Stack
 
-- Next.js App Router on Bun
+- TanStack Start + TanStack Router on Bun
 - shadcn/ui
-- Cloudflare Workers via `@opennextjs/cloudflare`
+- Cloudflare Workers via `@cloudflare/vite-plugin`
 - Cloudflare D1 with Drizzle schema and SQL migrations
 - GFM Markdown rendering with server-side Shiki highlighting
 
@@ -23,7 +23,7 @@ A D1-backed snippet notebook built with Next.js, Bun, and OpenNext for Cloudflar
 - `/admin` protected snippet list
 - `/admin/new` protected create form
 - `/admin/:slug/edit` protected edit/delete form
-- `/api/search` snippet search endpoint
+- `/login` redirects to central auth
 
 ## Local Setup
 
@@ -67,9 +67,6 @@ shape used by the app. Before deploying from a public fork, replace any
 project-specific values with your own Cloudflare Worker name, route, origin, D1
 database name, and D1 database ID.
 
-The production build intentionally uses webpack because the Turbopack server
-bundle currently exceeds the Cloudflare Workers free-plan script size limit.
-
 Build and deploy:
 
 ```bash
@@ -83,5 +80,4 @@ bun run deploy
 bun run typecheck
 bun run lint
 bun run build
-./node_modules/.bin/opennextjs-cloudflare build
 ```

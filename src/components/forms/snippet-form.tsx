@@ -1,16 +1,16 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { type FormEvent, useState } from 'react';
 
-import type { SnippetActionState } from '@/app/admin/actions';
 import { SubmitButton } from '@/components/forms/submit-button';
 import { TagInput } from '@/components/forms/tag-input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-
-type SnippetFormAction = (state: SnippetActionState, formData: FormData) => Promise<SnippetActionState>;
+import { createSnippetFn, updateSnippetFn } from '@/server/functions';
+import type { SnippetActionState } from '@/server/snippet-mutations';
 
 type SnippetFormValue = {
   title?: string;
@@ -20,18 +20,71 @@ type SnippetFormValue = {
 };
 
 export function SnippetForm({
-  action,
+  mode,
   value,
   submitLabel,
 }: {
-  action: SnippetFormAction;
+  mode: 'create' | 'edit';
   value?: SnippetFormValue;
   submitLabel: string;
 }) {
-  const [state, formAction] = useActionState(action, {});
+  const router = useRouter();
+  const [state, setState] = useState<SnippetActionState>({});
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    setIsPending(true);
+    setState({});
+
+    const payload = {
+      title: String(formData.get('title') ?? ''),
+      slug: String(formData.get('slug') ?? '') || undefined,
+      tags: String(formData.get('tags') ?? '') || undefined,
+      body: String(formData.get('body') ?? ''),
+    };
+
+    try {
+      const result =
+        mode === 'create'
+          ? await createSnippetFn({ data: payload })
+          : await updateSnippetFn({
+              data: {
+                ...payload,
+                currentSlug: value?.slug ?? '',
+              },
+            });
+
+      if (result.ok) {
+        await router.invalidate();
+
+        if (result.redirectTo === '/admin') {
+          await router.navigate({ to: '/admin' });
+          return;
+        }
+
+        await router.navigate({
+          to: '/admin/$slug/edit',
+          params: { slug: 'slug' in result ? result.slug : (value?.slug ?? '') },
+        });
+        return;
+      }
+
+      setState(result.state);
+    } catch {
+      setState({
+        formError: 'The snippet could not be saved. Check your connection and retry.',
+      });
+    } finally {
+      setIsPending(false);
+    }
+  }
 
   return (
-    <form action={formAction} className='flex flex-col gap-6'>
+    <form className='flex flex-col gap-6' onSubmit={handleSubmit}>
       {state.formError ? (
         <Alert className='content-reveal' variant='destructive'>
           <AlertDescription>{state.formError}</AlertDescription>
@@ -80,7 +133,9 @@ export function SnippetForm({
         </Field>
       </FieldGroup>
       <div className='flex justify-end'>
-        <SubmitButton pendingLabel='Saving'>{submitLabel}</SubmitButton>
+        <SubmitButton pending={isPending} pendingLabel='Saving'>
+          {submitLabel}
+        </SubmitButton>
       </div>
     </form>
   );

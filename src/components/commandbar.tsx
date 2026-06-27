@@ -1,5 +1,7 @@
 'use client';
 
+import { useRouter } from '@tanstack/react-router';
+import { useTheme } from 'next-themes';
 import {
   FileTextIcon,
   HomeIcon,
@@ -15,8 +17,6 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useTheme } from 'next-themes';
 import * as React from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +32,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from '@/components/ui/command';
+import { searchSnippetsFn } from '@/server/functions';
 
 type SearchTag = {
   name: string;
@@ -224,29 +225,21 @@ export function Commandbar({ isAuthenticated }: { isAuthenticated: boolean }) {
 
     const timeout = window.setTimeout(
       async () => {
-        const params = new URLSearchParams();
-
-        if (searchValue) {
-          params.set('q', searchValue);
-        }
-
-        for (const tag of selectedTags) {
-          params.append('tag', tag.slug);
-        }
-
-        params.set('limit', '6');
         setIsLoading(true);
 
         try {
-          const response = await fetch(`/api/search?${params.toString()}`, {
-            signal: controller.signal,
+          const data = await searchSnippetsFn({
+            data: {
+              q: searchValue || undefined,
+              tags: selectedTags.map((tag) => tag.slug),
+              limit: 6,
+            },
           });
 
-          if (!response.ok) {
-            throw new Error('Search request failed.');
+          if (controller.signal.aborted) {
+            return;
           }
 
-          const data = (await response.json()) as SearchResponse;
           setResults(data);
           hasFetchedEmptyQueryRef.current ||= !searchValue;
 
@@ -288,7 +281,7 @@ export function Commandbar({ isAuthenticated }: { isAuthenticated: boolean }) {
 
   function navigateTo(href: string) {
     setOpen(false);
-    router.push(href);
+    router.navigate({ href });
   }
 
   function openCommandbar() {

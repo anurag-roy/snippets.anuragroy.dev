@@ -1,7 +1,7 @@
 'use client';
 
 import { MonitorIcon, MoonIcon, ShieldIcon, SunIcon, SunMoonIcon } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@tanstack/react-router';
 import { useTheme } from 'next-themes';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -99,7 +99,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href='/admin' />} nativeButton={false}>
+          <DropdownMenuItem render={<Link to='/admin' />} nativeButton={false}>
             <ShieldIcon aria-hidden='true' />
             Admin
           </DropdownMenuItem>
