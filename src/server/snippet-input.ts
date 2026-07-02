@@ -23,11 +23,17 @@ export const snippetFormSchema = z.object({
 
 export type SnippetFormInput = z.infer<typeof snippetFormSchema>;
 
+function optionalFormString(formData: FormData, name: string) {
+  const value = formData.get(name);
+
+  return typeof value === 'string' ? value : undefined;
+}
+
 export function parseSnippetForm(formData: FormData) {
   const parsed = snippetFormSchema.safeParse({
     title: formData.get('title'),
-    slug: formData.get('slug'),
-    tags: formData.get('tags'),
+    slug: optionalFormString(formData, 'slug'),
+    tags: optionalFormString(formData, 'tags'),
     body: formData.get('body'),
   });
 
