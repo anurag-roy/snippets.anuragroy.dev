@@ -21,6 +21,7 @@
     ".turbo/",
     "coverage/",
     "**/next-env.d.ts",
+    "src/routeTree.gen.ts",
     "pnpm-lock.yaml",
     ".pnpm-store/",
     ".agents/"

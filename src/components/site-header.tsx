@@ -1,6 +1,7 @@
 'use client';
 
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { PlusIcon } from 'lucide-react';
 
 import { Commandbar } from '@/components/commandbar';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,12 @@ export function SiteHeader() {
           <span className='font-sans text-xl font-bold tracking-tight text-foreground'>Snippets</span>
         </Link>
         <nav className='flex items-center gap-2'>
+          {session ? (
+            <Button size='sm' render={<Link to='/admin/new' />} nativeButton={false}>
+              <PlusIcon aria-hidden='true' data-icon='inline-start' />
+              <span className='hidden sm:inline'>New Snippet</span>
+            </Button>
+          ) : null}
           <Commandbar isAuthenticated={Boolean(session)} />
           {session ? (
             <UserMenu user={session.user} />
