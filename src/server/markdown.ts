@@ -37,6 +37,11 @@ type HastElement = {
   children?: HastElement[];
 };
 
+type Processor = Awaited<ReturnType<typeof createMarkdownProcessor>>;
+
+const RENDER_CACHE_LIMIT = 64;
+const renderCache = new Map<string, string>();
+
 function toClassNames(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.flatMap(toClassNames);
@@ -118,9 +123,10 @@ const highlighterPromise = createHighlighterCore({
   ],
 });
 
-export const renderMarkdown = cache(async (markdown: string) => {
+async function createMarkdownProcessor() {
   const highlighter = await highlighterPromise;
-  const file = await unified()
+
+  return unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype)
@@ -133,8 +139,45 @@ export const renderMarkdown = cache(async (markdown: string) => {
       defaultColor: false,
     })
     .use(rehypeCopyCodeButtons)
-    .use(rehypeStringify)
-    .process(markdown);
+    .use(rehypeStringify);
+}
 
-  return String(file);
-});
+let processorPromise: Promise<Processor> | undefined;
+
+function getMarkdownProcessor() {
+  processorPromise ??= createMarkdownProcessor();
+  return processorPromise;
+}
+
+function rememberRenderedHtml(markdown: string, html: string) {
+  if (renderCache.has(markdown)) {
+    renderCache.delete(markdown);
+  }
+
+  renderCache.set(markdown, html);
+
+  if (renderCache.size > RENDER_CACHE_LIMIT) {
+    const oldest = renderCache.keys().next().value;
+
+    if (oldest !== undefined) {
+      renderCache.delete(oldest);
+    }
+  }
+}
+
+async function renderMarkdownUncached(markdown: string) {
+  const cached = renderCache.get(markdown);
+
+  if (cached) {
+    rememberRenderedHtml(markdown, cached);
+    return cached;
+  }
+
+  const processor = await getMarkdownProcessor();
+  const file = await processor.process(markdown);
+  const html = String(file);
+  rememberRenderedHtml(markdown, html);
+  return html;
+}
+
+export const renderMarkdown = cache(async (markdown: string) => renderMarkdownUncached(markdown));

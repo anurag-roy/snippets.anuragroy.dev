@@ -8,23 +8,30 @@ type HomePageInput = {
 export const getHomePageDataFn = createServerFn({ method: 'GET' })
   .validator((input: HomePageInput) => input)
   .handler(async ({ data }) => {
-    const [{ renderMarkdown }, { getTagsBySlugs, listSnippets, normalizeTagFilters }] = await Promise.all([
-      import('@/server/markdown'),
+    const [{ renderPlainPreviewHtml }, { getTagsBySlugs, listSnippets, normalizeTagFilters }] = await Promise.all([
+      import('@/server/plain-preview'),
       import('@/server/snippets'),
     ]);
 
     const query = data.q?.trim() || undefined;
     const activeTags = normalizeTagFilters(data.tag);
     const [snippets, activeTagDetails] = await Promise.all([
-      listSnippets({ query, tags: activeTags }),
+      listSnippets({ query, tags: activeTags, includeBody: false }),
       getTagsBySlugs(activeTags),
     ]);
-    const renderedSnippets = await Promise.all(
-      snippets.map(async (snippet) => ({
-        snippet,
-        html: await renderMarkdown(snippet.body),
-      }))
-    );
+
+    // Prefer stored HTML. Never run Shiki across the whole homepage on the free plan.
+    const renderedSnippets = snippets.map((snippet) => ({
+      snippet: {
+        id: snippet.id,
+        title: snippet.title,
+        slug: snippet.slug,
+        createdAt: snippet.createdAt,
+        updatedAt: snippet.updatedAt,
+        tags: snippet.tags,
+      },
+      html: snippet.bodyHtml ?? renderPlainPreviewHtml(snippet.body || snippet.title),
+    }));
 
     return {
       renderedSnippets,
@@ -37,19 +44,27 @@ export const getHomePageDataFn = createServerFn({ method: 'GET' })
 export const getSnippetPageDataFn = createServerFn({ method: 'GET' })
   .validator((input: { slug: string }) => input)
   .handler(async ({ data }) => {
-    const [{ renderMarkdown }, { getSnippetBySlug }] = await Promise.all([
-      import('@/server/markdown'),
-      import('@/server/snippets'),
-    ]);
+    const { ensureSnippetBodyHtml, getSnippetBySlug } = await import('@/server/snippets');
     const snippet = await getSnippetBySlug(data.slug);
 
     if (!snippet) {
       return null;
     }
 
-    const html = await renderMarkdown(snippet.body);
+    const html = await ensureSnippetBodyHtml(snippet);
 
-    return { snippet, html };
+    return {
+      snippet: {
+        id: snippet.id,
+        title: snippet.title,
+        slug: snippet.slug,
+        body: snippet.body,
+        createdAt: snippet.createdAt,
+        updatedAt: snippet.updatedAt,
+        tags: snippet.tags,
+      },
+      html,
+    };
   });
 
 export const getAdminPageDataFn = createServerFn({ method: 'GET' }).handler(async () => {

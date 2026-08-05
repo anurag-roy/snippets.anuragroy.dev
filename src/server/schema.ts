@@ -8,6 +8,7 @@ export const snippet = sqliteTable(
     title: text('title').notNull(),
     slug: text('slug').notNull().unique(),
     body: text('body').notNull(),
+    bodyHtml: text('bodyHtml'),
     createdAt: integer('createdAt', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updatedAt', { mode: 'timestamp_ms' }).notNull(),
   },
