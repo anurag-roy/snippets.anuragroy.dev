@@ -1,4 +1,4 @@
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne } from 'drizzle-orm';
 
 import { getD1, getDb } from '@/server/db';
 import type { NormalizedTag } from '@/lib/snippet-normalize';
@@ -9,6 +9,16 @@ export type SnippetSummary = {
   title: string;
   slug: string;
   body: string;
+  bodyHtml: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  tags: NormalizedTag[];
+};
+
+export type SnippetCardData = {
+  id: string;
+  title: string;
+  slug: string;
   createdAt: Date;
   updatedAt: Date;
   tags: NormalizedTag[];
@@ -23,6 +33,7 @@ type SnippetRow = {
   title: string;
   slug: string;
   body: string;
+  bodyHtml: string | null;
   createdAt: number;
   updatedAt: number;
 };
@@ -81,6 +92,7 @@ function fromRow(row: SnippetRow, tags: NormalizedTag[]): SnippetSummary {
     title: row.title,
     slug: row.slug,
     body: row.body,
+    bodyHtml: row.bodyHtml,
     createdAt: new Date(row.createdAt),
     updatedAt: new Date(row.updatedAt),
     tags,
@@ -99,12 +111,13 @@ async function getTagsForSnippetIds(ids: string[]) {
       `SELECT st.snippetId, t.name, t.slug
        FROM snippet_tag st
        INNER JOIN tag t ON t.id = st.tagId
+       LEFT JOIN (
+         SELECT tagId, COUNT(*) AS count
+         FROM snippet_tag
+         GROUP BY tagId
+       ) tag_counts ON tag_counts.tagId = t.id
        WHERE st.snippetId IN (${placeholders})
-       ORDER BY (
-         SELECT COUNT(*)
-         FROM snippet_tag st_count
-         WHERE st_count.tagId = t.id
-       ) DESC, t.name ASC`
+       ORDER BY tag_counts.count DESC, t.name ASC`
     )
     .bind(...ids)
     .all<TagRow>();
@@ -135,6 +148,7 @@ export async function listSnippets(
     tag?: string;
     tags?: string[];
     limit?: number;
+    includeBody?: boolean;
   } = {}
 ) {
   const d1 = getD1();
@@ -145,6 +159,9 @@ export async function listSnippets(
   const joins: string[] = [];
   const where: string[] = [];
   const limit = typeof filters.limit === 'number' ? Math.max(1, Math.min(Math.trunc(filters.limit), 50)) : undefined;
+  const includeBody = filters.includeBody !== false;
+  // Keep list payloads small on the homepage; SUBSTR is enough for plain fallback previews.
+  const bodySelect = includeBody ? 's.body' : 'SUBSTR(s.body, 1, 600) AS body';
 
   if (match) {
     joins.push('INNER JOIN snippet_fts ON snippet_fts.rowid = s.rowid');
@@ -175,7 +192,7 @@ export async function listSnippets(
 
   const result = await d1
     .prepare(
-      `SELECT DISTINCT s.id, s.title, s.slug, s.body, s.createdAt, s.updatedAt
+      `SELECT DISTINCT s.id, s.title, s.slug, ${bodySelect}, s.bodyHtml, s.createdAt, s.updatedAt
        FROM snippet s
        ${joins.join('\n')}
        ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
@@ -290,7 +307,16 @@ export async function getSnippetBySlug(slug: string) {
 
 export async function listAdminSnippets() {
   const db = getDb();
-  const rows = await db.select().from(snippet).orderBy(desc(snippet.createdAt), snippet.title);
+  const rows = await db
+    .select({
+      id: snippet.id,
+      title: snippet.title,
+      slug: snippet.slug,
+      createdAt: snippet.createdAt,
+      updatedAt: snippet.updatedAt,
+    })
+    .from(snippet)
+    .orderBy(desc(snippet.createdAt), snippet.title);
   const tagsBySnippet = await getTagsForSnippetIds(rows.map((row) => row.id));
 
   return rows.map((row) => ({
@@ -337,10 +363,55 @@ async function replaceSnippetTags(snippetId: string, tags: NormalizedTag[]) {
   }
 }
 
+async function renderBodyHtml(body: string) {
+  const { renderMarkdown } = await import('@/server/markdown');
+  return renderMarkdown(body);
+}
+
+export async function persistSnippetBodyHtml(id: string, bodyHtml: string) {
+  const db = getDb();
+  await db.update(snippet).set({ bodyHtml }).where(eq(snippet.id, id));
+}
+
+/** Render + persist HTML for one snippet missing a cache. Safe for free-plan CPU budgets when limited. */
+export async function backfillSnippetBodyHtml(limit = 1) {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: snippet.id,
+      body: snippet.body,
+    })
+    .from(snippet)
+    .where(isNull(snippet.bodyHtml))
+    .orderBy(desc(snippet.updatedAt))
+    .limit(Math.max(1, Math.min(Math.trunc(limit), 5)));
+
+  let updated = 0;
+
+  for (const row of rows) {
+    const bodyHtml = await renderBodyHtml(row.body);
+    await persistSnippetBodyHtml(row.id, bodyHtml);
+    updated += 1;
+  }
+
+  return { updated, remaining: rows.length === 0 ? 0 : undefined };
+}
+
+export async function ensureSnippetBodyHtml(input: { id: string; body: string; bodyHtml: string | null }) {
+  if (input.bodyHtml) {
+    return input.bodyHtml;
+  }
+
+  const bodyHtml = await renderBodyHtml(input.body);
+  await persistSnippetBodyHtml(input.id, bodyHtml);
+  return bodyHtml;
+}
+
 export async function createSnippet(input: { title: string; slug: string; body: string; tags: NormalizedTag[] }) {
   const db = getDb();
   const now = new Date();
   const id = crypto.randomUUID();
+  const bodyHtml = await renderBodyHtml(input.body);
 
   await assertSlugAvailable(input.slug);
   await db.insert(snippet).values({
@@ -348,6 +419,7 @@ export async function createSnippet(input: { title: string; slug: string; body: 
     title: input.title,
     slug: input.slug,
     body: input.body,
+    bodyHtml,
     createdAt: now,
     updatedAt: now,
   });
@@ -372,6 +444,8 @@ export async function updateSnippet(
     return null;
   }
 
+  const bodyHtml = input.body === existing.body && existing.bodyHtml ? existing.bodyHtml : await renderBodyHtml(input.body);
+
   await assertSlugAvailable(input.slug, existing.id);
   await db
     .update(snippet)
@@ -379,6 +453,7 @@ export async function updateSnippet(
       title: input.title,
       slug: input.slug,
       body: input.body,
+      bodyHtml,
       updatedAt: new Date(),
     })
     .where(eq(snippet.id, existing.id));

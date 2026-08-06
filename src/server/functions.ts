@@ -54,7 +54,8 @@ export const searchSnippetsFn = createServerFn({ method: 'GET' })
     const limit = clampLimit(data.limit);
 
     const [snippets, matchingTags, selectedTags] = await Promise.all([
-      listSnippets({ query, tags, limit }),
+      // Search only needs a short body window for excerpts — avoid shipping full Markdown bodies.
+      listSnippets({ query, tags, limit, includeBody: false }),
       listTags({ query, limit: 8 }),
       getTagsBySlugs(tags),
     ]);

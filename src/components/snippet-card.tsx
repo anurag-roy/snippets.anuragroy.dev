@@ -3,9 +3,9 @@ import { ArrowRightIcon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { SnippetSummary } from '@/server/snippets';
+import type { SnippetCardData } from '@/server/snippets';
 
-export function SnippetCard({ snippet, html }: { snippet: SnippetSummary; html: string }) {
+export function SnippetCard({ snippet, html }: { snippet: SnippetCardData; html: string }) {
   return (
     <Card className='mb-4 break-inside-avoid rounded-3xl' data-snippet-card size='sm'>
       <CardHeader>

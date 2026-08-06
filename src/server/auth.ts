@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { redirect } from '@tanstack/react-router';
+import { cache } from 'react';
 
 export const CENTRAL_AUTH_ORIGIN = 'https://auth.anuragroy.dev';
 const DEFAULT_APP_ORIGIN = 'https://snippets.anuragroy.dev';
@@ -63,9 +64,17 @@ async function fetchCurrentSession(cookie: string) {
   return payload.authenticated ? payload : null;
 }
 
+const getCurrentSessionCached = cache(async (cookie: string) => {
+  if (!cookie.trim()) {
+    return null;
+  }
+
+  return fetchCurrentSession(cookie);
+});
+
 export const getCurrentSessionFn = createServerFn({ method: 'GET' }).handler(async () => {
   const cookie = getRequestHeader('cookie') ?? '';
-  return fetchCurrentSession(cookie);
+  return getCurrentSessionCached(cookie);
 });
 
 export async function adminBeforeLoad(returnPath: string) {

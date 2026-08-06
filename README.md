@@ -58,6 +58,10 @@ bun run db:migrate:local
 bun run db:migrate:remote
 ```
 
+Migration `0003_snippet_body_html.sql` adds a `bodyHtml` cache column. Highlighted HTML is
+written on create/update and reused on public reads so Workers stay under the free-plan
+CPU budget. Existing rows backfill the first time each snippet detail page is opened.
+
 Existing Markdown files under `src/content/snippet/` are historical reference only and are not imported into D1.
 
 ## Cloudflare
