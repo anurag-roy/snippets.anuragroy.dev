@@ -3,11 +3,12 @@
 import {
   type Column,
   type ColumnDef,
+  createSortedRowModel,
   flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  type SortingState,
-  useReactTable,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+  useTable,
 } from '@tanstack/react-table';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react';
@@ -48,7 +49,21 @@ export type AdminSnippetTableRow = {
   }[];
 };
 
-function SortableHeader({ children, column }: { children: string; column: Column<AdminSnippetTableRow, unknown> }) {
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns,
+});
+
+type AdminTableFeatures = typeof features;
+
+function SortableHeader({
+  children,
+  column,
+}: {
+  children: string;
+  column: Column<AdminTableFeatures, AdminSnippetTableRow, unknown>;
+}) {
   const sorted = column.getIsSorted();
   const SortIcon = sorted === 'asc' ? ArrowUpIcon : sorted === 'desc' ? ArrowDownIcon : ArrowUpDownIcon;
 
@@ -58,7 +73,7 @@ function SortableHeader({ children, column }: { children: string; column: Column
       size='sm'
       type='button'
       variant='ghost'
-      onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+      onClick={column.getToggleSortingHandler()}
     >
       {children}
       <SortIcon aria-hidden='true' data-icon='inline-end' />
@@ -119,7 +134,7 @@ function DeleteSnippetRowAction({ slug, title }: { slug: string; title: string }
   );
 }
 
-const columns: ColumnDef<AdminSnippetTableRow>[] = [
+const columns: ColumnDef<AdminTableFeatures, AdminSnippetTableRow>[] = [
   {
     accessorKey: 'title',
     header: ({ column }) => <SortableHeader column={column}>Snippet</SortableHeader>,
@@ -172,16 +187,15 @@ const columns: ColumnDef<AdminSnippetTableRow>[] = [
 ];
 
 export function SnippetsTable({ data }: { data: AdminSnippetTableRow[] }) {
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'updatedAt', desc: true }]);
   // TanStack Table is the requested table engine; React Compiler skips this hook safely.
   // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
+  const table = useTable({
+    features,
     columns,
     data,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    onSortingChange: setSorting,
-    state: { sorting },
+    initialState: {
+      sorting: [{ id: 'updatedAt', desc: true }],
+    },
   });
 
   return (
@@ -210,7 +224,7 @@ export function SnippetsTable({ data }: { data: AdminSnippetTableRow[] }) {
       <TableBody>
         {table.getRowModel().rows.map((row) => (
           <TableRow key={row.id}>
-            {row.getVisibleCells().map((cell) => (
+            {row.getAllCells().map((cell) => (
               <TableCell
                 className={cn(cell.column.id === 'title' && 'pl-6', cell.column.id === 'tags' && 'whitespace-normal')}
                 key={cell.id}
